@@ -1,4 +1,3 @@
-
 name: CrosshairHeadshot Android Build
 
 on:
@@ -19,7 +18,7 @@ jobs:
       - name: Checkout Source
         uses: actions/checkout@v5
 
-      - name: Setup JDK
+      - name: Setup JDK 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -28,27 +27,51 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Locate Gradle Wrapper
-        id: wrapper
+      - name: Locate and Check Project
+        id: project
+        shell: bash
         run: |
-          FILE=$(find . -type f -name gradlew | head -n 1)
-          if [ -z "$FILE" ]; then
+          echo "=== PROJECT FILES ==="
+          ls -la
+
+          echo "=== GRADLE FILES ==="
+          find . -maxdepth 6 -type f \( \
+            -name "gradlew" -o \
+            -name "settings.gradle" -o \
+            -name "settings.gradle.kts" -o \
+            -name "build.gradle" -o \
+            -name "build.gradle.kts" \
+          \) -print
+
+          WRAPPER=$(find . -type f -name gradlew \
+            -not -path "*/.gradle/*" | head -n 1)
+
+          if [ -z "$WRAPPER" ]; then
             echo "ERROR: gradlew tidak ditemukan"
-            find . -maxdepth 3 -type f | head -n 100
             exit 1
           fi
-          chmod +x "$FILE"
-          echo "file=$FILE" >> "$GITHUB_OUTPUT"
 
-      - name: Build APK
+          PROJECT_DIR=$(dirname "$WRAPPER")
+          chmod +x "$WRAPPER"
+
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+          cd "$PROJECT_DIR"
+          echo "=== GRADLE VERSION ==="
+          ./gradlew --version
+
+      - name: Build Debug APK
+        working-directory: ${{ steps.project.outputs.dir }}
         run: |
-          cd "$(dirname "${{ steps.wrapper.outputs.file }}")"
-          ./gradlew assembleDebug --stacktrace --no-daemon
+          ./gradlew assembleDebug \
+            --stacktrace \
+            --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: CrosshairHeadshot-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          path: |
+            **/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
