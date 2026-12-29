@@ -28,9 +28,21 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
+      - name: Locate Gradle Wrapper
+        id: wrapper
+        run: |
+          FILE=$(find . -type f -name gradlew | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "ERROR: gradlew tidak ditemukan"
+            find . -maxdepth 3 -type f | head -n 100
+            exit 1
+          fi
+          chmod +x "$FILE"
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+
       - name: Build APK
         run: |
-          chmod +x gradlew
+          cd "$(dirname "${{ steps.wrapper.outputs.file }}")"
           ./gradlew assembleDebug --stacktrace --no-daemon
 
       - name: Upload APK
